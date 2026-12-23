@@ -920,6 +920,7 @@
       score: 0, displayScore: 0,
       combo: 0, maxCombo: 0, comboTimer: 0,
       fever: false,
+      feverTimer: 0,
       strokesTotal: 0,
       catsAscended: 0,
       commonSinceRare: 0,
@@ -1205,15 +1206,16 @@
       game.comboTimer = CONFIG.COMBO_TIMEOUT;
       if (game.combo === 5) grantAchievement('first_purr5');
 
-      const justEnteredFever = !game.fever && game.combo >= CONFIG.FEVER_THRESHOLD;
+      const justEnteredFever = !game.fever && game.combo >= CONFIG.FEVER_THRESHOLD && game.combo % CONFIG.FEVER_THRESHOLD === 0;
       if (justEnteredFever) {
         game.fever = true;
+        game.feverTimer = 5.5;
         feverAura.classList.remove('danger'); feverAura.classList.add('active');
-        cat.bellyExposed = true; cat.bellyTension = 0; cat.bellyTimer = 6.0;
+        cat.bellyExposed = true; cat.bellyTension = 0; cat.bellyTimer = 5.5;
         grantAchievement('trust_fever');
         audio.playMeowHappy(); audio.playCelebration('legendary'); haptic('big');
         game.fullscreenFlashColor = '246, 221, 160'; game.fullscreenFlash = 0.4;
-        showIsland('完全信任狂热 · 2×得分且随便摸肚皮不咬！', 'gold', 2400);
+        showIsland('完全信任 5.5 秒 · 2×得分且随便摸肚皮不咬！', 'gold', 2400);
         updateMoodPill();
         logEvent('fever_enter', { combo: game.combo });
       }
@@ -1422,7 +1424,8 @@
 
       posterTags.innerHTML = '';
       const dSeal = document.createElement('span'); dSeal.className = 'poster-seal daily';
-      dSeal.textContent = game.runSawDaily ? `已撸 ${DAILY_CAT.dateLabel}·${DAILY_CAT.name}` : `${DAILY_CAT.dateLabel} · 错过不再有`;
+      dSeal.style.whiteSpace = 'nowrap';
+      dSeal.textContent = game.runSawDaily ? `${DAILY_CAT.dateLabel}·${DAILY_CAT.name}` : `${DAILY_CAT.dateLabel} · 错过不再有`;
       posterTags.appendChild(dSeal);
       if (game.runSawHidden) {
         const s = document.createElement('span'); s.className = 'poster-seal secret'; s.textContent = '隐藏神猫 · 极光星云';
@@ -1575,7 +1578,7 @@
       game.status = 'ready'; game.timeLeft = CONFIG.ROUND_DURATION; game.elapsed = 0;
       game.overtimeUsed = false; game.inOvertime = false;
       game.score = 0; game.displayScore = 0; game.combo = 0; game.maxCombo = 0; game.comboTimer = 0;
-      game.fever = false; game.strokesTotal = 0; game.catsAscended = 0; game.commonSinceRare = 0;
+      game.fever = false; game.feverTimer = 0; game.strokesTotal = 0; game.catsAscended = 0; game.commonSinceRare = 0;
       game.firstRunBonusGiven = false; game.bellyEscapes = 0; game.bitesTaken = 0;
       game.chainCooldown = 0; game.greedyOffered = false; game.riskActive = false;
       game.adaptiveEase = 0; game.shakeMag = 0; game.fullscreenFlash = 0; game.lastHeartbeatSec = 6;
@@ -1687,6 +1690,20 @@
             game.lastHeartbeatSec = ceilSec; audio.playHeartbeat(ceilSec); haptic('light');
             timerPill.classList.remove('pulse'); void timerPill.offsetWidth; timerPill.classList.add('pulse');
             setTimeout(() => timerPill.classList.remove('pulse'), 180);
+          }
+        }
+
+        // Timed 5.5s Trust Fever burst -> smoothly transitions back to playful Belly-Trap tension!
+        if (game.fever) {
+          game.feverTimer -= dt;
+          if (game.feverTimer <= 0) {
+            game.fever = false;
+            feverAura.classList.remove('active');
+            comboInline.classList.remove('fever');
+            cat.bellyExposed = true; cat.bellyTension = 0.12; cat.bellyTimer = 4.2;
+            updateMoodPill(); updateComboUI();
+            showIsland('信任期结束 · 再摸肚皮小心被咬哦！', 'normal', 1800);
+            logEvent('fever_end');
           }
         }
 
